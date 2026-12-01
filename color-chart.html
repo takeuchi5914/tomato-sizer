@@ -218,8 +218,8 @@ function paintCluster(){
   const s=picked[current], fr=DATA[current].fruits||[];
   g.innerHTML=fr.filter(f=>s.has(f[3])).map(f=>{
     const r=f[2]+4;
-    return `<circle cx="${f[0]}" cy="${f[1]}" r="${r}" stroke="#fff" stroke-width="7"/>
-            <circle cx="${f[0]}" cy="${f[1]}" r="${r}" stroke="#2e7d32" stroke-width="4"/>`;
+    return `<circle cx="${f[0]}" cy="${f[1]}" r="${r}" stroke="#fff" stroke-width="4"/>
+            <circle cx="${f[0]}" cy="${f[1]}" r="${r}" stroke="#2e7d32" stroke-width="2"/>`;
   }).join('');
 }
 function setVariety(v){
