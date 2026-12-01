@@ -88,11 +88,13 @@ textarea{width:100%;margin-top:12px;font:inherit;font-size:16px;line-height:1.7;
   .print-only{display:block}
   .print-only h2{font-size:22px;margin:4px 0 6px}
   .print-only .scale{margin-bottom:14px}
-  .lv{opacity:1!important;filter:none!important;border-color:#bbb!important;background:#fff!important;padding:4px}
-  .lv .ok{display:none!important}
+  /* 👍・薄暗い表示・〇は画面と同じ状態で印刷する */
+  .lv{border-color:#bbb;background:#fff;padding:4px}
+  .lv.on{border-color:var(--ok);background:#f1f8f1}
+  .print-only .lv .ok{font-size:44px;top:4px;right:6px}
   .lv .num{font-size:56px}
   .pic{max-width:175px}
-  .print-only .cluster{width:auto;max-width:100%;max-height:190px;margin:6px auto 0}
+  .print-only .cluster{width:492px;height:190px;max-width:100%;margin:6px auto 0}
   .print-only h2{font-size:18px;margin:2px 0 4px}
   .print-only .scale{margin-bottom:6px}
   #p-mini .pic{max-width:105px}
@@ -205,22 +207,22 @@ function setCount(el,v){
 }
 let current='large';
 // 房の写真（1〜7の一覧の上に見本として出す）
-const clusterHTML=v=>`<img class="cluster" src="${DATA[v].cluster}?v=${PHOTO_VER}" alt="">`;
 // 画面用：収穫する実を〇で囲めるよう、写真の上にSVGで重ねる
-function clusterSVG(v){
+// ringsId：〇を描く場所の名前（画面用 rings、印刷用 rings-print）
+function clusterSVG(v,ringsId='rings'){
   const src=`${DATA[v].cluster}?v=${PHOTO_VER}`;
   return `<svg class="cluster" viewBox="0 0 880 340" aria-hidden="true">
     <image href="${src}" width="880" height="340"/>
-    <g id="rings" fill="none"></g>
+    <g id="${ringsId}" fill="none"></g>
     ${(DATA[v].badges||[]).map(([x,y,n])=>`<circle cx="${x}" cy="${y}" r="13" fill="#111"/>
       <text x="${x}" y="${y+1}" fill="#fff" font-size="19" font-weight="900" text-anchor="middle" dominant-baseline="middle" font-family="Arial,sans-serif">${n}</text>`).join('')}
     </svg>`;
 }
 // 選んだ色目の実を〇で囲む（白のふち＋緑の線で、赤い実の上でも見えるように）
-function paintCluster(){
-  const g=document.getElementById('rings');
+function paintCluster(id='rings',v=current){
+  const g=document.getElementById(id);
   if(!g) return;
-  const s=picked[current], fr=DATA[current].fruits||[];
+  const s=picked[v], fr=DATA[v].fruits||[];
   g.innerHTML=fr.filter(f=>s.has(f[3])).map(f=>{
     const r=f[2]+4;
     return `<circle cx="${f[0]}" cy="${f[1]}" r="${r}" stroke="#fff" stroke-width="4"/>
@@ -258,6 +260,17 @@ function paint(){
     c.setAttribute('aria-pressed',on);
   });
   paintCluster();
+  paintPrint();
+}
+// 印刷用の欄にも、大玉・ミニそれぞれの👍と〇を反映
+function paintPrint(){
+  for(const v of ['large','mini']){
+    const el=document.getElementById('p-'+v), s=picked[v];
+    if(!el) continue;
+    el.classList.toggle('picked',s.size>0);
+    el.querySelectorAll('.lv').forEach(c=>c.classList.toggle('on',s.has(+c.dataset.n)));
+  }
+  paintCluster('rings-print','mini');
 }
 function clearAll(){picked.large.clear();picked.mini.clear();paint();build();}
 
@@ -291,7 +304,7 @@ async function copyMsg(){
   showDate();
   document.getElementById('p-large').innerHTML=cards('large',false);
   document.getElementById('p-mini').innerHTML=cards('mini',false);
-  document.getElementById('p-cluster').innerHTML=DATA.mini.cluster?clusterHTML('mini'):'';
+  document.getElementById('p-cluster').innerHTML=DATA.mini.cluster?clusterSVG('mini','rings-print'):'';
   setCount(document.getElementById('p-large'),'large');
   setCount(document.getElementById('p-mini'),'mini');
   setVariety('large');build();
