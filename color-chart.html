@@ -92,7 +92,7 @@ textarea{width:100%;margin-top:12px;font:inherit;font-size:16px;line-height:1.7;
   .lv .ok{display:none!important}
   .lv .num{font-size:56px}
   .pic{max-width:175px}
-  .print-only .cluster{width:auto;max-width:100%;max-height:190px;margin:6px auto 0}
+  .print-only .cluster{width:492px;height:190px;max-width:100%;margin:6px auto 0}
   .print-only h2{font-size:18px;margin:2px 0 4px}
   .print-only .scale{margin-bottom:6px}
   #p-mini .pic{max-width:105px}
@@ -205,13 +205,13 @@ function setCount(el,v){
 }
 let current='large';
 // 房の写真（1〜7の一覧の上に見本として出す）
-const clusterHTML=v=>`<img class="cluster" src="${DATA[v].cluster}?v=${PHOTO_VER}" alt="">`;
 // 画面用：収穫する実を〇で囲めるよう、写真の上にSVGで重ねる
-function clusterSVG(v){
+// rings=false は印刷用（番号だけ付けて〇は付けない）
+function clusterSVG(v,rings=true){
   const src=`${DATA[v].cluster}?v=${PHOTO_VER}`;
   return `<svg class="cluster" viewBox="0 0 880 340" aria-hidden="true">
     <image href="${src}" width="880" height="340"/>
-    <g id="rings" fill="none"></g>
+    ${rings?'<g id="rings" fill="none"></g>':''}
     ${(DATA[v].badges||[]).map(([x,y,n])=>`<circle cx="${x}" cy="${y}" r="13" fill="#111"/>
       <text x="${x}" y="${y+1}" fill="#fff" font-size="19" font-weight="900" text-anchor="middle" dominant-baseline="middle" font-family="Arial,sans-serif">${n}</text>`).join('')}
     </svg>`;
@@ -291,7 +291,7 @@ async function copyMsg(){
   showDate();
   document.getElementById('p-large').innerHTML=cards('large',false);
   document.getElementById('p-mini').innerHTML=cards('mini',false);
-  document.getElementById('p-cluster').innerHTML=DATA.mini.cluster?clusterHTML('mini'):'';
+  document.getElementById('p-cluster').innerHTML=DATA.mini.cluster?clusterSVG('mini',false):'';
   setCount(document.getElementById('p-large'),'large');
   setCount(document.getElementById('p-mini'),'mini');
   setVariety('large');build();
