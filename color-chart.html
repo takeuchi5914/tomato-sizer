@@ -149,7 +149,13 @@ const DATA = {
     {p:.16,tip:'#f2b49b'},{p:.35,tip:'#ee927c'},{p:.55,tip:'#e8675e'},{p:.82,tip:'#e04c4e'},{p:1,tip:'#d63b41'}]},
   // ミニは静岡県野菜振興協会トマト部会カラーチャートの①〜⑦に合わせて7段階（写真が無いときのイラスト用）
   // ミニトマトは房の写真（❷〜❻の番号付き）を見本として上に出し、その下に1〜7
-  mini:{cluster:'photos/mini-cluster.jpg',green:'#93bf4c',levels:[
+  mini:{cluster:'photos/mini-cluster.jpg',
+    // 房の写真の実の位置 [中心x, 中心y, 半径, 色目]（写真は 880×340）。色目0＝①より青い実（選んでいれば常に灰色）
+    // 番号の付いていない赤い2個は推定（上段の右から2番目＝5、下段の右端＝6）
+    fruits:[[55,165,45,0],[115,128,43,0],[185,95,48,0],[143,217,47,0],[228,242,49,1],
+            [276,70,51,2],[370,93,53,4],[476,93,57,5],[608,85,57,6],
+            [318,232,51,3],[414,233,55,5],[527,230,56,6]],
+    green:'#93bf4c',levels:[
     {p:.2,tip:'#b9a24a'},{p:.35,tip:'#c9a24e'},{p:.55,tip:'#e08a48'},{p:.75,tip:'#ea7040'},{p:.92,tip:'#ea5a3a'},{p:1,tip:'#dc3a2c'},{p:1,tip:'#c8183a'}]},
 };
 
@@ -198,11 +204,28 @@ function setCount(el,v){
 let current='large';
 // 房の写真（1〜7の一覧の上に見本として出す）
 const clusterHTML=v=>`<img class="cluster" src="${DATA[v].cluster}?v=${PHOTO_VER}" alt="">`;
+// 画面用：選んだ色目以外の実を灰色にできるよう、写真をSVGで重ねる
+function clusterSVG(v){
+  const src=`${DATA[v].cluster}?v=${PHOTO_VER}`;
+  return `<svg class="cluster" viewBox="0 0 880 340" aria-hidden="true">
+    <defs><filter id="gray"><feColorMatrix type="saturate" values="0"/></filter>
+    <clipPath id="dimClip"></clipPath></defs>
+    <image href="${src}" width="880" height="340"/>
+    <g clip-path="url(#dimClip)"><image href="${src}" width="880" height="340" filter="url(#gray)"/>
+    <rect width="880" height="340" fill="#fff" opacity=".45"/></g></svg>`;
+}
+// 選んだ色目以外の実を灰色に（何も選んでいなければ全部カラー）
+function paintCluster(){
+  const cp=document.getElementById('dimClip');
+  if(!cp) return;
+  const s=picked[current], fr=DATA[current].fruits||[];
+  cp.innerHTML=s.size?fr.filter(f=>!s.has(f[3])).map(f=>`<circle cx="${f[0]}" cy="${f[1]}" r="${f[2]}"/>`).join(''):'';
+}
 function setVariety(v){
   current=v;
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.v===v));
   const sc=document.getElementById('scale');
-  document.getElementById('clusterBox').innerHTML=DATA[v].cluster?clusterHTML(v):'';
+  document.getElementById('clusterBox').innerHTML=DATA[v].cluster?clusterSVG(v):'';
   sc.innerHTML=cards(v,true);
   setCount(sc,v);
   sc.querySelectorAll('.lv').forEach(c=>{
@@ -228,6 +251,7 @@ function paint(){
     c.classList.toggle('on',on);
     c.setAttribute('aria-pressed',on);
   });
+  paintCluster();
 }
 function clearAll(){picked.large.clear();picked.mini.clear();paint();build();}
 
