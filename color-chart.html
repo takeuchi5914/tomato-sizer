@@ -45,8 +45,7 @@ h1{font-size:22px;font-weight:900}
 .scale.picked .lv:not(.on){opacity:.3;filter:brightness(.75)}
 .hint{text-align:center;font-size:13px;color:var(--muted);margin-top:10px}
 /* 房の写真だけを見せる品種（ミニトマト） */
-.scale.clusterView{display:block}
-.cluster{display:block;width:100%;background:#fff;border:3px solid var(--line);border-radius:16px}
+.cluster{display:block;width:100%;background:#fff;border:3px solid var(--line);border-radius:16px;margin-bottom:8px}
 details{margin-top:28px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
 summary{font-weight:800;cursor:pointer;color:var(--muted)}
 .row{display:flex;align-items:center;gap:10px;margin-top:12px}
@@ -67,15 +66,17 @@ textarea{width:100%;margin-top:12px;font:inherit;font-size:16px;line-height:1.7;
   .pic{width:104px;margin:0}
   .scale{gap:6px}
   /* 6段階以上のときも1画面に収まるよう小さめに */
-  .scale.many .pic{width:70px}
+  .scale.many .pic{width:54px}
   /* 写真2枚（お尻側・ヘタ側）を横に並べる */
   .lv.duo{justify-content:flex-start;gap:10px;padding-left:14px}
   .lv.duo .num{width:44px}
   .lv.duo .pic{width:96px}
   .lv.duo .pic2.has{margin-top:0}
   .lv.duo .ok{right:12px}
-  .scale.many .lv{padding:2px 12px}
-  .scale.many .lv .num{font-size:42px}
+  .scale.many{gap:4px}
+  .scale.many .lv{padding:1px 12px}
+  .scale.many .lv .num{font-size:36px}
+  .scale.many .lv .ok{font-size:30px}
   .date{font-size:22px;padding:6px}
   header{margin-bottom:8px}
 }
@@ -91,7 +92,13 @@ textarea{width:100%;margin-top:12px;font:inherit;font-size:16px;line-height:1.7;
   .lv .ok{display:none!important}
   .lv .num{font-size:56px}
   .pic{max-width:175px}
-  .print-only .cluster{width:auto;max-width:100%;max-height:300px;margin:0 auto}
+  .print-only .cluster{width:auto;max-width:100%;max-height:190px;margin:6px auto 0}
+  .print-only h2{font-size:18px;margin:2px 0 4px}
+  .print-only .scale{margin-bottom:6px}
+  #p-mini .pic{max-width:105px}
+  #p-mini .lv .num{font-size:40px}
+  #p-large .lv.duo .pic{max-width:105px}
+  #p-large .lv .num{font-size:44px}
   .lv.duo .pic{max-width:118px}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
@@ -112,6 +119,7 @@ textarea{width:100%;margin-top:12px;font:inherit;font-size:16px;line-height:1.7;
     <button class="tab" data-v="mini" onclick="setVariety('mini')"><b>ミニトマト</b><small>เชอร์รี่ / Mini</small></button>
   </div>
 
+  <div id="clusterBox"></div>
   <div class="scale" id="scale"></div>
   <p class="hint" id="hint">👆 タップ / แตะ / Ketuk</p>
 
@@ -130,7 +138,7 @@ textarea{width:100%;margin-top:12px;font:inherit;font-size:16px;line-height:1.7;
 <!-- 印刷用：A4横1枚に大玉とミニ -->
 <div class="print-only">
   <h2>大玉トマト / ผลใหญ่ / Besar</h2><div class="scale" id="p-large"></div>
-  <h2>ミニトマト / เชอร์รี่ / Mini</h2><div class="scale" id="p-mini"></div>
+  <h2>ミニトマト / เชอร์รี่ / Mini</h2><div class="scale" id="p-mini"></div><div id="p-cluster"></div>
 </div>
 
 <script>
@@ -140,7 +148,7 @@ const DATA = {
   large:{green:'#a9c46c',levels:[
     {p:.16,tip:'#f2b49b'},{p:.35,tip:'#ee927c'},{p:.55,tip:'#e8675e'},{p:.82,tip:'#e04c4e'},{p:1,tip:'#d63b41'}]},
   // ミニは静岡県野菜振興協会トマト部会カラーチャートの①〜⑦に合わせて7段階（写真が無いときのイラスト用）
-  // ミニトマトは房の写真1枚で見せる（番号は房の写真の❷〜❻）。下の levels は房の写真が無いときの予備
+  // ミニトマトは房の写真（❷〜❻の番号付き）を見本として上に出し、その下に1〜7
   mini:{cluster:'photos/mini-cluster.jpg',green:'#93bf4c',levels:[
     {p:.2,tip:'#b9a24a'},{p:.35,tip:'#c9a24e'},{p:.55,tip:'#e08a48'},{p:.75,tip:'#ea7040'},{p:.92,tip:'#ea5a3a'},{p:1,tip:'#dc3a2c'},{p:1,tip:'#c8183a'}]},
 };
@@ -188,17 +196,15 @@ function setCount(el,v){
   el.classList.toggle('many',n>=6);
 }
 let current='large';
-// 房の写真（タップの👍は使わない）
+// 房の写真（1〜7の一覧の上に見本として出す）
 const clusterHTML=v=>`<img class="cluster" src="${DATA[v].cluster}?v=${PHOTO_VER}" alt="">`;
 function setVariety(v){
   current=v;
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.v===v));
   const sc=document.getElementById('scale');
-  const cl=DATA[v].cluster;
-  sc.innerHTML=cl?clusterHTML(v):cards(v,true);
-  sc.classList.toggle('clusterView',!!cl);
-  if(cl){sc.classList.remove('many');sc.style.removeProperty('--n');} else setCount(sc,v);
-  document.getElementById('hint').style.visibility=cl?'hidden':'visible';
+  document.getElementById('clusterBox').innerHTML=DATA[v].cluster?clusterHTML(v):'';
+  sc.innerHTML=cards(v,true);
+  setCount(sc,v);
   sc.querySelectorAll('.lv').forEach(c=>{
     c.onclick=()=>toggle(+c.dataset.n);
     c.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle(+c.dataset.n);}};
@@ -254,11 +260,10 @@ async function copyMsg(){
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)showDate();});
   showDate();
   document.getElementById('p-large').innerHTML=cards('large',false);
-  const pm=document.getElementById('p-mini');
-  pm.innerHTML=DATA.mini.cluster?clusterHTML('mini'):cards('mini',false);
-  pm.classList.toggle('clusterView',!!DATA.mini.cluster);
+  document.getElementById('p-mini').innerHTML=cards('mini',false);
+  document.getElementById('p-cluster').innerHTML=DATA.mini.cluster?clusterHTML('mini'):'';
   setCount(document.getElementById('p-large'),'large');
-  if(!DATA.mini.cluster) setCount(pm,'mini');
+  setCount(document.getElementById('p-mini'),'mini');
   setVariety('large');build();
 })();
 </script>
