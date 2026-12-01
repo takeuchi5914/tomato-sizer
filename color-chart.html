@@ -44,6 +44,8 @@ h1{font-size:22px;font-weight:900}
 /* 1つでもタップされたら、タップしていない番号は薄暗く */
 .scale.picked .lv:not(.on){opacity:.3;filter:brightness(.75)}
 .hint{text-align:center;font-size:13px;color:var(--muted);margin-top:10px}
+/* 房の写真だけを見せる品種（ミニトマト） */
+.cluster{display:block;width:100%;background:#fff;border:3px solid var(--line);border-radius:16px;margin-bottom:8px}
 details{margin-top:28px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
 summary{font-weight:800;cursor:pointer;color:var(--muted)}
 .row{display:flex;align-items:center;gap:10px;margin-top:12px}
@@ -64,15 +66,17 @@ textarea{width:100%;margin-top:12px;font:inherit;font-size:16px;line-height:1.7;
   .pic{width:104px;margin:0}
   .scale{gap:6px}
   /* 6段階以上のときも1画面に収まるよう小さめに */
-  .scale.many .pic{width:70px}
+  .scale.many .pic{width:54px}
   /* 写真2枚（お尻側・ヘタ側）を横に並べる */
   .lv.duo{justify-content:flex-start;gap:10px;padding-left:14px}
   .lv.duo .num{width:44px}
   .lv.duo .pic{width:96px}
   .lv.duo .pic2.has{margin-top:0}
   .lv.duo .ok{right:12px}
-  .scale.many .lv{padding:2px 12px}
-  .scale.many .lv .num{font-size:42px}
+  .scale.many{gap:4px}
+  .scale.many .lv{padding:1px 12px}
+  .scale.many .lv .num{font-size:36px}
+  .scale.many .lv .ok{font-size:30px}
   .date{font-size:22px;padding:6px}
   header{margin-bottom:8px}
 }
@@ -88,6 +92,13 @@ textarea{width:100%;margin-top:12px;font:inherit;font-size:16px;line-height:1.7;
   .lv .ok{display:none!important}
   .lv .num{font-size:56px}
   .pic{max-width:175px}
+  .print-only .cluster{width:auto;max-width:100%;max-height:190px;margin:6px auto 0}
+  .print-only h2{font-size:18px;margin:2px 0 4px}
+  .print-only .scale{margin-bottom:6px}
+  #p-mini .pic{max-width:105px}
+  #p-mini .lv .num{font-size:40px}
+  #p-large .lv.duo .pic{max-width:105px}
+  #p-large .lv .num{font-size:44px}
   .lv.duo .pic{max-width:118px}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
@@ -108,8 +119,9 @@ textarea{width:100%;margin-top:12px;font:inherit;font-size:16px;line-height:1.7;
     <button class="tab" data-v="mini" onclick="setVariety('mini')"><b>ミニトマト</b><small>เชอร์รี่ / Mini</small></button>
   </div>
 
+  <div id="clusterBox"></div>
   <div class="scale" id="scale"></div>
-  <p class="hint">👆 タップ / แตะ / Ketuk</p>
+  <p class="hint" id="hint">👆 タップ / แตะ / Ketuk</p>
 
   <!-- 社員用：ふだんは閉じておく -->
   <details>
@@ -126,7 +138,7 @@ textarea{width:100%;margin-top:12px;font:inherit;font-size:16px;line-height:1.7;
 <!-- 印刷用：A4横1枚に大玉とミニ -->
 <div class="print-only">
   <h2>大玉トマト / ผลใหญ่ / Besar</h2><div class="scale" id="p-large"></div>
-  <h2>ミニトマト / เชอร์รี่ / Mini</h2><div class="scale" id="p-mini"></div>
+  <h2>ミニトマト / เชอร์รี่ / Mini</h2><div class="scale" id="p-mini"></div><div id="p-cluster"></div>
 </div>
 
 <script>
@@ -136,7 +148,14 @@ const DATA = {
   large:{green:'#a9c46c',levels:[
     {p:.16,tip:'#f2b49b'},{p:.35,tip:'#ee927c'},{p:.55,tip:'#e8675e'},{p:.82,tip:'#e04c4e'},{p:1,tip:'#d63b41'}]},
   // ミニは静岡県野菜振興協会トマト部会カラーチャートの①〜⑦に合わせて7段階（写真が無いときのイラスト用）
-  mini:{green:'#93bf4c',levels:[
+  // ミニトマトは房の写真（❷〜❻の番号付き）を見本として上に出し、その下に1〜7
+  mini:{cluster:'photos/mini-cluster.jpg',
+    // 房の写真の実の位置 [中心x, 中心y, 半径, 色目]（写真は 880×340）。色目0＝①より青い実（選んでいれば常に灰色）
+    // 番号の付いていない赤い2個は推定（上段の右から2番目＝5、下段の右端＝6）
+    fruits:[[55,165,45,0],[115,128,43,0],[185,95,48,0],[143,217,47,0],[228,242,49,1],
+            [276,70,51,2],[370,93,53,4],[476,93,57,5],[608,85,57,6],
+            [318,232,51,3],[414,233,55,5],[527,230,56,6]],
+    green:'#93bf4c',levels:[
     {p:.2,tip:'#b9a24a'},{p:.35,tip:'#c9a24e'},{p:.55,tip:'#e08a48'},{p:.75,tip:'#ea7040'},{p:.92,tip:'#ea5a3a'},{p:1,tip:'#dc3a2c'},{p:1,tip:'#c8183a'}]},
 };
 
@@ -169,7 +188,7 @@ function tomatoSVG(v,lv){
 }
 // 写真ファイル：photos/large-1.jpg 〜 large-5.jpg、photos/mini-1.jpg 〜 mini-7.jpg
 // 読み込めた番号だけ写真に切り替わる（無い番号はイラストのまま）
-const PHOTO_VER='4'; // 写真を差し替えたら数字を上げると、古い写真が残らない
+const PHOTO_VER='5'; // 写真を差し替えたら数字を上げると、古い写真が残らない
 // 2枚目：photos/large-1-b.jpg のように「-b」を付けたもの（ヘタ側の写真）。あれば横に並べる
 const photo=(v,n,sfx='')=>`<img src="photos/${v}-${n}${sfx}.jpg?v=${PHOTO_VER}" alt="" draggable="false" onload="this.parentNode.classList.add('has');${sfx?"this.closest('.lv').classList.add('duo')":''}">`;
 const cards=(v,tap)=>DATA[v].levels.map((l,i)=>`<div class="lv" data-n="${i+1}"${tap?' role="button" tabindex="0"':''}><div class="num">${i+1}</div><div class="pic">${photo(v,i+1)}${tomatoSVG(v,l)}</div><div class="pic pic2">${photo(v,i+1,'-b')}</div><span class="ok">👍</span></div>`).join('');
@@ -183,10 +202,30 @@ function setCount(el,v){
   el.classList.toggle('many',n>=6);
 }
 let current='large';
+// 房の写真（1〜7の一覧の上に見本として出す）
+const clusterHTML=v=>`<img class="cluster" src="${DATA[v].cluster}?v=${PHOTO_VER}" alt="">`;
+// 画面用：選んだ色目以外の実を灰色にできるよう、写真をSVGで重ねる
+function clusterSVG(v){
+  const src=`${DATA[v].cluster}?v=${PHOTO_VER}`;
+  return `<svg class="cluster" viewBox="0 0 880 340" aria-hidden="true">
+    <defs><filter id="gray"><feColorMatrix type="saturate" values="0"/></filter>
+    <clipPath id="dimClip"></clipPath></defs>
+    <image href="${src}" width="880" height="340"/>
+    <g clip-path="url(#dimClip)"><image href="${src}" width="880" height="340" filter="url(#gray)"/>
+    <rect width="880" height="340" fill="#fff" opacity=".45"/></g></svg>`;
+}
+// 選んだ色目以外の実を灰色に（何も選んでいなければ全部カラー）
+function paintCluster(){
+  const cp=document.getElementById('dimClip');
+  if(!cp) return;
+  const s=picked[current], fr=DATA[current].fruits||[];
+  cp.innerHTML=s.size?fr.filter(f=>!s.has(f[3])).map(f=>`<circle cx="${f[0]}" cy="${f[1]}" r="${f[2]}"/>`).join(''):'';
+}
 function setVariety(v){
   current=v;
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.v===v));
   const sc=document.getElementById('scale');
+  document.getElementById('clusterBox').innerHTML=DATA[v].cluster?clusterSVG(v):'';
   sc.innerHTML=cards(v,true);
   setCount(sc,v);
   sc.querySelectorAll('.lv').forEach(c=>{
@@ -212,6 +251,7 @@ function paint(){
     c.classList.toggle('on',on);
     c.setAttribute('aria-pressed',on);
   });
+  paintCluster();
 }
 function clearAll(){picked.large.clear();picked.mini.clear();paint();build();}
 
@@ -245,6 +285,7 @@ async function copyMsg(){
   showDate();
   document.getElementById('p-large').innerHTML=cards('large',false);
   document.getElementById('p-mini').innerHTML=cards('mini',false);
+  document.getElementById('p-cluster').innerHTML=DATA.mini.cluster?clusterHTML('mini'):'';
   setCount(document.getElementById('p-large'),'large');
   setCount(document.getElementById('p-mini'),'mini');
   setVariety('large');build();
