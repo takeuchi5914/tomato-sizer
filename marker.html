@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>基準カード（トマトサイザー）</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Hiragino Sans','Noto Sans JP','Meiryo',sans-serif;background:#f3f3f3;color:#222}
+.bar{max-width:720px;margin:0 auto;padding:16px}
+.bar h1{font-size:20px;margin-bottom:8px}
+.bar ol{font-size:14px;line-height:1.9;padding-left:20px;margin-bottom:12px}
+.bar .warn{background:#fff3cd;border:1px solid #f0c36d;border-radius:8px;padding:8px 12px;font-size:13px;margin-bottom:12px}
+.bar button{font-size:16px;font-weight:700;padding:12px 20px;border-radius:10px;border:none;background:#c0392b;color:#fff;cursor:pointer;margin-right:8px}
+.bar button.sub{background:#fff;color:#333;border:1px solid #bbb}
+.sheet{width:210mm;min-height:297mm;margin:0 auto 24px;background:#fff;padding:12mm 10mm;display:grid;grid-template-columns:1fr 1fr;gap:8mm;align-content:start}
+.card{border:0.3mm dashed #999;height:84mm;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3mm}
+/* 黒い四角のまわりは白い余白を広めにとる（検出しやすくするため） */
+.sq{width:40mm;height:40mm;display:block}
+*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.lbl{font-size:11pt;font-weight:700}
+.lang{font-size:8pt;color:#444;text-align:center;line-height:1.5}
+.ruler{width:80mm;height:5mm;position:relative;border-bottom:0.3mm solid #000}
+.ruler i{position:absolute;bottom:0;width:0;height:2mm;border-left:0.3mm solid #000}
+.ruler i.l{height:4mm}
+.ruler span{position:absolute;bottom:-4mm;font-size:6pt;transform:translateX(-50%)}
+@media print{
+  @page{size:A4 portrait;margin:0}
+  body{background:#fff}
+  .bar{display:none}
+  .sheet{margin:0}
+}
+</style>
+</head>
+<body>
+<div class="bar">
+  <h1>📐 基準カード</h1>
+  <ol>
+    <li>下の「印刷する」を押す（A4・<b>倍率100%／実際のサイズ</b>）</li>
+    <li>定規で<b>黒い四角が40mm</b>あるか確かめる（下の目盛りは80mm）</li>
+    <li>点線で切って、トマトの<b>すぐ横</b>に平らに置いて撮影</li>
+  </ol>
+  <div class="warn">⚠️「用紙に合わせる」「縮小」で印刷すると大きさが変わり、計測がずれます。<br>濡れや汚れで黒が薄くなったら刷り直してください（ラミネートは反射しにくい「つや消し」がおすすめ）。</div>
+  <button onclick="print()">🖨 印刷する</button>
+  <button class="sub" onclick="location.href='./index.html'">🏠 戻る</button>
+</div>
+<div class="sheet" id="sheet"></div>
+<script>
+const card=`<div class="card">
+  <svg class="sq" viewBox="0 0 40 40"><rect width="40" height="40" fill="#000"/></svg>
+  <div class="lbl">基準 40mm</div>
+  <div class="lang">トマトの横に置く<br>วางข้างมะเขือเทศ ／ Letakkan di samping tomat</div>
+  <div class="ruler">${Array.from({length:9},(_,i)=>`<i class="l" style="left:${i*10}mm"></i><span style="left:${i*10}mm">${i}</span>`).join('')}${Array.from({length:8},(_,i)=>`<i style="left:${i*10+5}mm"></i>`).join('')}</div>
+</div>`;
+document.getElementById('sheet').innerHTML=card.repeat(6);
+</script>
+</body>
+</html>
