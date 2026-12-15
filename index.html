@@ -144,15 +144,19 @@ body{max-width:480px;margin:0 auto;position:relative}
     <div class="card" id="mode-desc" style="margin-bottom:24px">
       <div style="font-size:15px;font-weight:700;margin-bottom:10px" id="mode-title">📖 1個モード</div>
       <div style="font-size:13px;color:var(--text-muted);line-height:2" id="mode-text">
-        ① カメラ起動 → トマト1個に近づける<br>
-        ② ガイド枠が<strong style="color:var(--green)">緑色</strong>になったらシャッター<br>
-        ③ 直径と等級が自動表示
+        ① トマトの横に<strong style="color:var(--green)">基準カード</strong>を置く<br>
+        ② カメラ起動 → トマト1個に近づける<br>
+        ③ ガイド枠が<strong style="color:var(--green)">緑色</strong>になったらシャッター<br>
+        ④ 直径と等級が自動表示
       </div>
     </div>
 
     <button class="btn-primary" onclick="startCamera()">📸 撮影して計測する</button>
     <div style="margin-top:16px">
       <button class="btn-secondary" onclick="showHistory()">📋 計測履歴（<span id="record-count">0</span>件）</button>
+    </div>
+    <div style="margin-top:12px">
+      <button class="btn-secondary" onclick="location.href='./marker.html'">📐 基準カードを印刷（40mm）</button>
     </div>
     <div style="margin-top:12px">
       <button class="btn-secondary" onclick="location.href='./color-chart.html'">🎨 収穫色目表（色目1〜5）</button>
@@ -178,7 +182,8 @@ body{max-width:480px;margin:0 auto;position:relative}
     </div>
 
     <p style="text-align:center;font-size:11px;color:var(--text-muted);margin-top:32px;line-height:1.8">
-      ※ 画面内の色検出による推定です。目安としてご活用ください。
+      ※ 基準カード（黒い四角40mm）を一緒に写すと、距離に関係なくmmを計算します。<br>
+      カードが写っていないときは目安の値です。
     </p>
 
     <!-- Calibration status -->
@@ -218,8 +223,10 @@ body{max-width:480px;margin:0 auto;position:relative}
     <div id="top-guide" style="position:absolute;top:16px;left:0;right:0;text-align:center;color:#fff;font-size:14px;text-shadow:0 1px 4px rgba(0,0,0,0.8)"></div>
     <!-- Mode indicator on camera -->
     <div id="cam-mode-badge" style="position:absolute;top:48px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.6);border-radius:16px;padding:4px 14px;color:#fff;font-size:12px;font-weight:600"></div>
+    <!-- 基準カードの検出状態 -->
+    <div id="marker-badge" style="position:absolute;top:80px;left:50%;transform:translateX(-50%);white-space:nowrap;border-radius:16px;padding:4px 14px;color:#fff;font-size:13px;font-weight:700;background:rgba(200,120,0,0.85)">📐 基準カードを横に置いてください</div>
     <!-- Live count for cluster mode -->
-    <div id="live-count" style="position:absolute;top:80px;left:50%;transform:translateX(-50%);opacity:0;transition:opacity 0.3s">
+    <div id="live-count" style="position:absolute;top:116px;left:50%;transform:translateX(-50%);opacity:0;transition:opacity 0.3s">
       <span style="background:rgba(0,0,0,0.7);border-radius:16px;padding:6px 16px;color:var(--accent-light);font-size:18px;font-weight:800"></span>
     </div>
   </div>
@@ -244,6 +251,7 @@ body{max-width:480px;margin:0 auto;position:relative}
         <img id="result-image" style="width:100%;display:block" alt="撮影画像">
       </div>
       <!-- Single result -->
+      <div id="ref-badge" class="card" style="text-align:center;font-size:14px;font-weight:700;line-height:1.6;padding:10px 14px"></div>
       <div id="single-result-card" class="card" style="text-align:center;display:none"></div>
       <!-- Cluster result -->
       <div id="cluster-result-card" class="card" style="display:none"></div>
@@ -302,7 +310,14 @@ let currentStream=null;
 let lastResult=null;
 let scanTimer=null;
 let mode='single'; // 'single' or 'cluster'
-let calibration={samples:[],factor:1.0}; // calibration data
+let calibration={samples:[],factor:1.0}; // calibration data (基準カードなし)
+let cardCalibration={samples:[],factor:1.0}; // calibration data (基準カードあり)
+let liveMarker=false;
+
+// 基準カード：印刷した黒い正方形（marker.html）
+const MARKER_MM=40;
+// スマホ標準カメラの横方向の画角（推定値。機種で多少違う）
+const CAM_HFOV_DEG=69;
 
 const RATIO_OPTIMAL_MIN=0.25, RATIO_OPTIMAL_MAX=0.45;
 const RATIO_MIN=0.20, RATIO_MAX=0.55;
@@ -330,11 +345,11 @@ function setMode(m){
   if(m==='single'){
     document.getElementById('mode-title').textContent='📖 1個モード';
     document.getElementById('mode-text').innerHTML=
-      '① カメラ起動 → トマト1個に近づける<br>② ガイド枠が<strong style="color:var(--green)">緑色</strong>になったらシャッター<br>③ 直径と等級が自動表示';
+      '① トマトの横に<strong style="color:var(--green)">基準カード</strong>を置く<br>② カメラ起動 → トマト1個に近づける<br>③ ガイド枠が<strong style="color:var(--green)">緑色</strong>になったらシャッター<br>④ 直径と等級が自動表示';
   }else{
     document.getElementById('mode-title').textContent='📖 房モード';
     document.getElementById('mode-text').innerHTML=
-      '① カメラ起動 → 房全体が枠内に入るように<br>② 枠が<strong style="color:var(--green)">緑色</strong>になったらシャッター<br>③ <strong style="color:var(--accent-light)">個数・各サイズ・等級</strong>を一括表示';
+      '① 房の横に<strong style="color:var(--green)">基準カード</strong>を置く<br>② カメラ起動 → 房全体が枠内に入るように<br>③ 枠が<strong style="color:var(--green)">緑色</strong>になったらシャッター<br>④ <strong style="color:var(--accent-light)">個数・各サイズ・等級</strong>を一括表示';
   }
 }
 
@@ -345,6 +360,8 @@ function loadRecords(){try{records=JSON.parse(localStorage.getItem('tomato_recor
 function saveRecords(){try{localStorage.setItem('tomato_records_v3',JSON.stringify(records))}catch(e){}}
 function loadCalibration(){try{const c=JSON.parse(localStorage.getItem('tomato_cal'));if(c&&c.samples)calibration=c}catch(e){}}
 function saveCalibration(){try{localStorage.setItem('tomato_cal',JSON.stringify(calibration))}catch(e){}}
+function loadCardCalibration(){try{const c=JSON.parse(localStorage.getItem('tomato_cal_card'));if(c&&c.samples)cardCalibration=c}catch(e){}}
+function saveCardCalibration(){try{localStorage.setItem('tomato_cal_card',JSON.stringify(cardCalibration))}catch(e){}}
 
 // ═══════════════════════════════════════
 // Screens
@@ -376,12 +393,13 @@ function updateHome(){
   }else{stats.style.display='none'}
   // Calibration status
   const calStatus=document.getElementById('cal-status');
-  if(calibration.samples.length>0){
+  const fmtCal=(c,label)=>{const pct=Math.round((c.factor-1)*100);return `${label}：${c.samples.length}回 ｜ 係数 ${c.factor.toFixed(3)}（${pct>=0?'+':''}${pct}%）`};
+  const lines=[];
+  if(cardCalibration.samples.length>0)lines.push(fmtCal(cardCalibration,'基準カードあり'));
+  if(calibration.samples.length>0)lines.push(fmtCal(calibration,'基準カードなし'));
+  if(lines.length){
     calStatus.style.display='block';
-    const pct=Math.round((calibration.factor-1)*100);
-    const sign=pct>=0?'+':'';
-    document.getElementById('cal-info').textContent=
-      `${calibration.samples.length}回の補正データ ｜ 係数: ${calibration.factor.toFixed(3)}（${sign}${pct}%）`;
+    document.getElementById('cal-info').innerHTML=lines.join('<br>');
   }else{calStatus.style.display='none'}
 }
 
@@ -528,6 +546,7 @@ function scanFrame(){
   canvas.height=Math.round(video.videoHeight*scale);
   const ctx=canvas.getContext('2d');
   ctx.drawImage(video,0,0,canvas.width,canvas.height);
+  setLiveMarker(!!detectMarker(canvas));
 
   if(mode==='single'){
     const det=detectSingle(canvas,ctx);
@@ -545,6 +564,14 @@ function scanFrame(){
     if(det.count>=1&&maxRatio>0.03) updateGuide('cluster_ok',0,det.count);
     else updateGuide('none',0,0);
   }
+}
+
+function setLiveMarker(found){
+  liveMarker=found;
+  const el=document.getElementById('marker-badge');
+  if(!el)return;
+  el.textContent=found?'📐 基準カード OK':'📐 基準カードを横に置いてください';
+  el.style.background=found?'rgba(0,160,80,0.85)':'rgba(200,120,0,0.85)';
 }
 
 function updateGuide(state,ratio,count){
@@ -625,6 +652,88 @@ function updateGuide(state,ratio,count){
 // ═══════════════════════════════════════
 // Capture & Analyze
 // ═══════════════════════════════════════
+// ═══════════════════════════════════════
+// 基準カード（黒い正方形 40mm）の検出
+// ═══════════════════════════════════════
+// 黒い画素のかたまりから「正方形らしいもの」を探す。
+// 正方形は 重心から一番遠い点までの距離 ÷ √面積 ≒ 0.71（回転しても同じ）、
+// 円は ≒ 0.56 なので、丸い影やトマトのヘタとは区別できる。
+function detectMarker(src){
+  const maxW=480;
+  const k=Math.min(1,maxW/src.width);
+  const w=Math.max(1,Math.round(src.width*k)),h=Math.max(1,Math.round(src.height*k));
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  const cx2=c.getContext('2d',{willReadFrequently:true});
+  cx2.drawImage(src,0,0,w,h);
+  const d=cx2.getImageData(0,0,w,h).data;
+  const n=w*h,mask=new Uint8Array(n);
+  for(let i=0,j=0;j<n;i+=4,j++){
+    const r=d[i],g=d[i+1],b=d[i+2];
+    const mx=Math.max(r,g,b),mn=Math.min(r,g,b);
+    if(mx<120&&mx-mn<40)mask[j]=1; // 黒インクと白紙の中間で区切る（縁のぼけによる誤差を減らす）
+  }
+  const labels=new Int32Array(n),queue=new Int32Array(n);
+  let best=null,lab=0;
+  const minPx=Math.max(60,n*0.0008);
+  for(let s=0;s<n;s++){
+    if(!mask[s]||labels[s])continue;
+    lab++;let head=0,tail=0;queue[tail++]=s;labels[s]=lab;
+    let sx=0,sy=0,top=h,bot=0,left=w,right=0,edge=false;
+    while(head<tail){
+      const p=queue[head++],y=(p/w)|0,x=p-y*w;
+      sx+=x;sy+=y;
+      if(y<top)top=y;if(y>bot)bot=y;if(x<left)left=x;if(x>right)right=x;
+      if(x===0||y===0||x===w-1||y===h-1)edge=true;
+      if(x>0){const q=p-1;if(mask[q]&&!labels[q]){labels[q]=lab;queue[tail++]=q}}
+      if(x<w-1){const q=p+1;if(mask[q]&&!labels[q]){labels[q]=lab;queue[tail++]=q}}
+      if(y>0){const q=p-w;if(mask[q]&&!labels[q]){labels[q]=lab;queue[tail++]=q}}
+      if(y<h-1){const q=p+w;if(mask[q]&&!labels[q]){labels[q]=lab;queue[tail++]=q}}
+    }
+    const px=tail;
+    if(px<minPx||edge)continue;
+    const bw=right-left+1,bh=bot-top+1;
+    if(Math.max(bw,bh)/Math.min(bw,bh)>1.3)continue; // 細長いものは除外
+    const side=Math.sqrt(px);
+    if(bw/side<0.9||bw/side>1.5)continue;
+    const mx=sx/px,my=sy/px;let far=0;
+    for(let t=0;t<px;t++){const p=queue[t],y=(p/w)|0,x=p-y*w;const dd=(x-mx)*(x-mx)+(y-my)*(y-my);if(dd>far)far=dd}
+    const ratio=Math.sqrt(far)/side;
+    if(ratio<0.64||ratio>0.80)continue; // 正方形以外（円・不定形）は除外
+    if(!best||px>best.px)best={px,side,cx:mx,cy:my,bw,bh,left,top};
+  }
+  if(!best)return null;
+  const inv=1/k;
+  return {
+    sidePx:best.side*inv,                 // 元画像での1辺(px)
+    pxPerMm:best.side*inv/MARKER_MM,
+    box:{left:best.left*inv,top:best.top*inv,width:best.bw*inv,height:best.bh*inv}
+  };
+}
+
+// 基準カードを使った直径(mm)。カードは台の上、トマトの最大径は台から半径ぶん高いので
+// カメラに近いぶん大きく写る。その分を距離から補正する（距離は画角からの推定）。
+function cardMmRaw(diamPx,frameW,marker){
+  const a=diamPx/marker.pxPerMm; // カード面での見かけの大きさ(mm)
+  const fpx=(frameW/2)/Math.tan(CAM_HFOV_DEG*Math.PI/360);
+  const distMm=fpx*MARKER_MM/marker.sidePx; // カメラ〜カードの距離(推定)
+  return Math.round(a/(1+a/(2*distMm)));
+}
+function measure(diamPx,frameW,marker){
+  if(marker){
+    const raw=cardMmRaw(diamPx,frameW,marker);
+    return {mm:Math.round(raw*cardCalibration.factor),raw};
+  }
+  return {mm:estimateMm(diamPx,frameW),raw:estimateMmRaw(diamPx,frameW)};
+}
+function drawMarker(ctx,marker){
+  if(!marker)return;
+  const b=marker.box;
+  ctx.strokeStyle='#00e676';ctx.lineWidth=3;ctx.strokeRect(b.left-4,b.top-4,b.width+8,b.height+8);
+  ctx.fillStyle='#00e676';ctx.font='bold 16px sans-serif';
+  ctx.fillText('基準40mm',b.left,Math.max(16,b.top-10));
+}
+
+// 基準カードがないときの旧方式（距離を仮定するため、精度は低い）
 function estimateMm(diamPx,frameW){
   const ratio=diamPx/frameW;
   const fovRad=60*Math.PI/180;
@@ -643,20 +752,22 @@ function estimateMmRaw(diamPx,frameW){
   return Math.round(ratio*frameWidthMm);
 }
 
-function addCalibrationSample(rawMm,actualMm){
+function addCalibrationSample(rawMm,actualMm,useCard){
   if(rawMm<=0||actualMm<=0)return;
-  calibration.samples.push({raw:rawMm,actual:actualMm,time:Date.now()});
+  const cal=useCard?cardCalibration:calibration;
+  cal.samples.push({raw:rawMm,actual:actualMm,time:Date.now()});
   // Keep last 20 samples
-  if(calibration.samples.length>20)calibration.samples=calibration.samples.slice(-20);
+  if(cal.samples.length>20)cal.samples=cal.samples.slice(-20);
   // Recalculate factor as average of (actual/raw)
-  const sum=calibration.samples.reduce((s,c)=>s+c.actual/c.raw,0);
-  calibration.factor=sum/calibration.samples.length;
-  saveCalibration();
+  const sum=cal.samples.reduce((s,c)=>s+c.actual/c.raw,0);
+  cal.factor=sum/cal.samples.length;
+  if(useCard)saveCardCalibration();else saveCalibration();
 }
 
 function resetCalibration(){
   calibration={samples:[],factor:1.0};
-  saveCalibration();
+  cardCalibration={samples:[],factor:1.0};
+  saveCalibration();saveCardCalibration();
   updateHome();
   alert('補正データをリセットしました');
 }
@@ -677,9 +788,11 @@ function capture(){
 function captureSingle(canvas,ctx){
   const det=detectSingle(canvas,ctx);
   if(!det||det.px<200){lastResult=null;showResult(false);return}
-  const diamMm=estimateMm(det.diam,canvas.width);
-  const rawDiam=estimateMmRaw(det.diam,canvas.width);
+  const marker=detectMarker(canvas);
+  const m=measure(det.diam,canvas.width,marker);
+  const diamMm=m.mm,rawDiam=m.raw;
   const grade=getGrade(diamMm);
+  drawMarker(ctx,marker);
   // Draw overlay
   ctx.strokeStyle=grade.color;ctx.lineWidth=3;
   ctx.strokeRect(det.bbox.left,det.bbox.top,det.bbox.width,det.bbox.height);
@@ -688,7 +801,7 @@ function captureSingle(canvas,ctx){
   ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.setLineDash([6,4]);ctx.stroke();ctx.setLineDash([]);
 
   lastResult={
-    mode:'single',diamMm,rawDiam,grade:grade.name,
+    mode:'single',diamMm,rawDiam,grade:grade.name,useCard:!!marker,
     imageDataUrl:canvas.toDataURL('image/jpeg',0.7),
     timestamp:new Date()
   };
@@ -699,8 +812,12 @@ function captureCluster(canvas,ctx){
   const det=detectCluster(canvas,ctx);
   if(!det||det.count===0){lastResult=null;showResult(false);return}
   
+  const marker=detectMarker(canvas);
+  drawMarker(ctx,marker);
+  let rawSum=0;
   const items=det.components.map((c,i)=>{
-    const diamMm=estimateMm(c.diam,canvas.width);
+    const m=measure(c.diam,canvas.width,marker);
+    const diamMm=m.mm;rawSum+=m.raw;
     const grade=getGrade(diamMm);
     // Draw overlay for each tomato
     const colors=['#e63946','#ff6b6b','#ffa8a8','#c0392b','#ff8787','#e74c3c','#d63031','#fd79a8'];
@@ -726,7 +843,8 @@ function captureCluster(canvas,ctx){
     count:items.length,
     items,
     avgDiam:Math.round(items.reduce((s,it)=>s+it.diamMm,0)/items.length),
-    rawAvgDiam:Math.round(items.reduce((s,it)=>s+it.diamMm,0)/items.length/Math.max(calibration.factor,0.01)),
+    rawAvgDiam:Math.round(rawSum/items.length),
+    useCard:!!marker,
     imageDataUrl:canvas.toDataURL('image/jpeg',0.7),
     timestamp:new Date()
   };
@@ -752,7 +870,15 @@ function showResult(detected){
   calSection.style.display=lastResult.mode==='single'?'block':'none';
   document.getElementById('actual-size-input').value='';
   const calLabel=document.getElementById('cal-count-label');
-  calLabel.textContent=calibration.samples.length>0?`（現在${calibration.samples.length}回分のデータで補正中）`:'';
+  const cal=lastResult.useCard?cardCalibration:calibration;
+  calLabel.textContent=cal.samples.length>0?`（現在${cal.samples.length}回分のデータで補正中）`:'';
+  const refBadge=document.getElementById('ref-badge');
+  refBadge.innerHTML=lastResult.useCard
+    ?'📐 基準カードで計測'
+    :'⚠️ 基準カードが写っていません（目安の値）<br><small>トマトの横に基準カードを置いて撮り直すと正確になります</small>';
+  refBadge.style.background=lastResult.useCard?'rgba(76,175,80,0.15)':'rgba(255,152,0,0.15)';
+  refBadge.style.color=lastResult.useCard?'var(--green)':'#ffb74d';
+  refBadge.style.borderColor=lastResult.useCard?'rgba(76,175,80,0.5)':'rgba(255,152,0,0.5)';
 
   const singleCard=document.getElementById('single-result-card');
   const clusterCard=document.getElementById('cluster-result-card');
@@ -818,7 +944,8 @@ function saveRecord(){
   const rec={
     id:Date.now(),mode:lastResult.mode,
     note:document.getElementById('result-note').value,
-    timestamp:lastResult.timestamp.toISOString()
+    timestamp:lastResult.timestamp.toISOString(),
+    useCard:!!lastResult.useCard
   };
   if(lastResult.mode==='single'){
     rec.diamMm=lastResult.diamMm;rec.grade=lastResult.grade;
@@ -838,15 +965,17 @@ function submitCalibration(){
   if(!actual||actual<20||actual>200){alert('20〜200mmの範囲で入力してください');return}
   const raw=lastResult.mode==='single'?lastResult.rawDiam:lastResult.rawAvgDiam;
   if(!raw||raw<=0){alert('補正データが不正です');return}
-  addCalibrationSample(raw,actual);
+  const useCard=!!lastResult.useCard;
+  addCalibrationSample(raw,actual,useCard);
+  const cal=useCard?cardCalibration:calibration;
   // Recalculate displayed value
-  const corrected=Math.round(raw*calibration.factor);
+  const corrected=Math.round(raw*cal.factor);
   const grade=getGrade(corrected);
   if(lastResult.mode==='single'){
     lastResult.diamMm=corrected;
     lastResult.grade=grade.name;
   }
-  alert(`補正完了！\n実測: ${actual}mm\n補正後: ${corrected}mm\n\n累計${calibration.samples.length}回のデータで補正中`);
+  alert(`補正完了！\n実測: ${actual}mm\n補正後: ${corrected}mm\n\n累計${cal.samples.length}回のデータで補正中`);
   showResult(true); // re-render
 }
 
@@ -894,17 +1023,18 @@ function deleteRecord(id){records=records.filter(r=>r.id!==id);saveRecords();sho
 function exportCsv(){
   if(records.length===0)return;
   const bom='\uFEFF';
-  const header='日時,モード,個数,直径(mm),等級,平均直径(mm),メモ\n';
+  const header='日時,モード,個数,直径(mm),等級,平均直径(mm),基準カード,メモ\n';
   const rows=[];
   records.forEach(r=>{
     const d=fmtDate(new Date(r.timestamp));
     const note=(r.note||'').replace(/"/g,'""');
+    const ref=r.useCard?'あり':'なし';
     if(r.mode==='cluster'){
       r.items.forEach(it=>{
-        rows.push(`${d},房,${r.count},${it.diamMm},${it.grade},${r.avgDiam},"${note}"`);
+        rows.push(`${d},房,${r.count},${it.diamMm},${it.grade},${r.avgDiam},${ref},"${note}"`);
       });
     }else{
-      rows.push(`${d},1個,1,${r.diamMm},${r.grade},${r.diamMm},"${note}"`);
+      rows.push(`${d},1個,1,${r.diamMm},${r.grade},${r.diamMm},${ref},"${note}"`);
     }
   });
   const blob=new Blob([bom+header+rows.join('\n')],{type:'text/csv;charset=utf-8'});
@@ -917,7 +1047,7 @@ function exportCsv(){
 // ═══════════════════════════════════════
 // Init
 // ═══════════════════════════════════════
-loadRecords();loadCalibration();updateHome();
+loadRecords();loadCalibration();loadCardCalibration();updateHome();
 console.log('トマトサイザー v3 起動完了');
 </script>
 </body>
